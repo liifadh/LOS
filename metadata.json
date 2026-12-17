@@ -1,0 +1,6 @@
+{
+  "name": "HIBA LOS",
+  "description": "Lead & Customer Intelligence Platform - Single source of truth untuk Lead, Customer, Follow-up, Booking, Closing, Revenue Attribution, dan Customer Timeline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

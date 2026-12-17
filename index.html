@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/icon_-_2000x2000_72f288ac.png" />
+    <title>HIBA LOS - Lead & Customer Intelligence Platform</title>
+    <meta name="description" content="Lead & Customer Intelligence Platform - Single source of truth untuk Lead, Customer, Follow-up, Booking, Closing, Revenue Attribution, dan Customer Timeline." />
+    <meta property="og:title" content="HIBA LOS - Lead & Customer Intelligence Platform" />
+    <meta property="og:description" content="Lead & Customer Intelligence Platform - Single source of truth untuk Lead, Customer, Follow-up, Booking, Closing, Revenue Attribution, dan Customer Timeline." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('hiba_los_theme');
+          var mode = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+          var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
