@@ -11,6 +11,7 @@ import {
 import {
   RefreshCw,
   Download,
+  FileSpreadsheet,
   AlertTriangle,
   Calendar,
   TrendingUp,
@@ -20,6 +21,7 @@ import {
   CheckCircle2,
   ExternalLink,
 } from 'lucide-react';
+import { ExportReportModal } from './ExportReportModal.tsx';
 
 interface MarketingPersonalPerformanceViewProps {
   profile: AuthProfile;
@@ -447,6 +449,7 @@ export const MarketingPersonalPerformanceView: React.FC<MarketingPersonalPerform
   const [endDate, setEndDate] = useState<string>('');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>('');
   const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const loadReport = useCallback(
     async (isManualRefresh = false) => {
@@ -780,7 +783,7 @@ export const MarketingPersonalPerformanceView: React.FC<MarketingPersonalPerform
   return (
     <div className="space-y-5">
       {/* 1. Header & Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-300">
@@ -803,7 +806,7 @@ export const MarketingPersonalPerformanceView: React.FC<MarketingPersonalPerform
           </p>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 w-full lg:w-auto">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-stretch sm:items-center gap-2 shrink-0 w-full xl:w-auto">
           <select
             aria-label="Pilih Tipe Layanan Hiba"
             value={serviceId}
@@ -818,24 +821,35 @@ export const MarketingPersonalPerformanceView: React.FC<MarketingPersonalPerform
             ))}
           </select>
 
-          <button
-            type="button"
-            onClick={() => loadReport(true)}
-            disabled={refreshing}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>{refreshing ? 'Memuat...' : 'Muat ulang'}</span>
-          </button>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => loadReport(true)}
+              disabled={refreshing}
+              className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Memuat...' : 'Muat ulang'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleDownloadSnapshot}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Unduh snapshot (HTML)</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setExportModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Ekspor Excel / CSV</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadSnapshot}
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Unduh snapshot (HTML)</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1866,6 +1880,21 @@ export const MarketingPersonalPerformanceView: React.FC<MarketingPersonalPerform
           />
         </div>
       </section>
+
+      <ExportReportModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        mode="PERSONAL"
+        serviceId={serviceId}
+        serviceLabel={report.filters.selectedService ? report.filters.selectedService.name : 'Semua Layanan Hiba'}
+        period={period}
+        year={year}
+        startDate={startDate}
+        endDate={endDate}
+        periodLabel={report.periodSummary.periodDescription}
+        originScope={originScope}
+        originScopeLabel={getOriginScopeLabel(originScope)}
+      />
     </div>
   );
 };

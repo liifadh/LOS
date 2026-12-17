@@ -74,7 +74,8 @@ async function fetchFullUserProfile(userId: string) {
 
   return {
     id: user.id,
-    email: user.email,
+    nik: user.nik,
+    email: user.email ?? null,
     name: user.name,
     username: user.username ?? null,
     phone: user.phone ?? null,
@@ -428,7 +429,7 @@ profileRouter.put('/api/profile/password', requireAuth, async (req: Request, res
       title: existingHash ? 'Kata Sandi Diperbarui' : 'Kata Sandi Dibuat',
       message: existingHash
         ? 'Kata sandi akun Anda berhasil diubah.'
-        : 'Kata sandi awal berhasil dibuat. Anda kini dapat masuk dengan email dan kata sandi.',
+        : 'Kata sandi awal berhasil dibuat. Anda kini dapat masuk dengan NIK dan kata sandi.',
       entityType: 'profile',
       entityId: userId,
     });
@@ -436,7 +437,7 @@ profileRouter.put('/api/profile/password', requireAuth, async (req: Request, res
     return res.json({
       message: existingHash
         ? 'Kata sandi berhasil diperbarui.'
-        : 'Kata sandi berhasil dibuat. Kini Anda juga dapat masuk menggunakan email dan kata sandi.',
+        : 'Kata sandi berhasil dibuat. Kini Anda dapat masuk menggunakan NIK dan kata sandi.',
     });
   } catch (err) {
     console.error('PUT /api/profile/password error:', err);

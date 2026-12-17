@@ -1,10 +1,12 @@
 // server.ts
 import 'dotenv/config';
 import express from 'express';
+import http from 'http';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { apiRouter } from './src/routes/api.ts';
 import { masterRouter } from './src/routes/master.ts';
+import { attachChatWebSocketServer } from './src/lib/chat-ws.ts';
 
 const app = express();
 const PORT = 3000;
@@ -20,6 +22,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use('/api/chat', express.json({ limit: '16mb' }));
 app.use(express.json({ limit: '3mb' }));
 
 // Health check endpoint
@@ -41,6 +44,9 @@ app.use('/api', (_req, res) => {
 });
 
 async function startServer() {
+  const server = http.createServer(app);
+  attachChatWebSocketServer(server);
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -55,7 +61,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`HIBA LOS Backend running on http://0.0.0.0:${PORT}`);
   });
 }

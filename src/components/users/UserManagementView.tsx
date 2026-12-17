@@ -22,12 +22,14 @@ import {
   Eye,
   EyeOff,
   X,
+  IdCard,
 } from 'lucide-react';
 
 interface RegisteredUserRow {
   id: string;
+  nik: string;
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   roleId: RoleId | null;
   roleName: string | null;
@@ -439,10 +441,16 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400 font-mono">
-                      <span className="flex items-center gap-1.5 break-all">
-                        <Mail className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
-                        {pu.email}
+                      <span className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                        <IdCard className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                        NIK: {pu.nik}
                       </span>
+                      {pu.email && (
+                        <span className="flex items-center gap-1.5 break-all">
+                          <Mail className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+                          {pu.email}
+                        </span>
+                      )}
                       {pu.phone && (
                         <span className="flex items-center gap-1.5 tabular-nums">
                           <Phone className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
@@ -581,10 +589,16 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   </div>
 
                   <div className="space-y-1 text-xs font-mono text-slate-600 dark:text-slate-300">
-                    <div className="flex items-center gap-1.5 break-all">
-                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{usr.email}</span>
+                    <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                      <IdCard className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <span>NIK: {usr.nik}</span>
                     </div>
+                    {usr.email && (
+                      <div className="flex items-center gap-1.5 break-all text-slate-500 dark:text-slate-400">
+                        <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{usr.email}</span>
+                      </div>
+                    )}
                     {usr.phone && (
                       <div className="flex items-center gap-1.5 tabular-nums text-slate-500 dark:text-slate-400">
                         <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -699,7 +713,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-3">Nama</th>
-                <th className="py-3 px-3">Email</th>
+                <th className="py-3 px-3">NIK</th>
                 <th className="hidden lg:table-cell py-3 px-3">Telepon</th>
                 <th className="py-3 px-3">Peran</th>
                 <th className="py-3 px-3 text-center">Status</th>
@@ -760,7 +774,12 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                         )}
                       </td>
                       <td className="py-3 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                        {usr.email}
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">{usr.nik}</div>
+                        {usr.email && (
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[180px]">
+                            {usr.email}
+                          </div>
+                        )}
                       </td>
                       <td className="hidden lg:table-cell py-3 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
                         {usr.phone || '-'}
@@ -928,7 +947,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
             <form onSubmit={handleResetPasswordSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
                 <div className="text-xs font-semibold text-slate-900 dark:text-white">{passwordTarget.name}</div>
-                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">{passwordTarget.email}</div>
+                <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                  NIK: {passwordTarget.nik}
+                  {passwordTarget.email ? ` · ${passwordTarget.email}` : ''}
+                </div>
               </div>
 
               {passwordError && (

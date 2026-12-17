@@ -101,6 +101,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   let lookupEmail: string | undefined;
   let lookupEmailVerified = false;
+  let lookupNik: string | undefined;
   let lookupUid: string | undefined;
   let directUserId: string | undefined;
 
@@ -129,8 +130,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       const identifier = token.substring('test-user:'.length).trim();
       if (identifier.includes('@')) {
         lookupEmail = identifier;
-      } else if (isValidUuid(identifier)) {
+      } else if (isValidUuid(identifier as unknown)) {
         directUserId = identifier;
+      } else if (identifier.length >= 3) {
+        lookupNik = identifier.toUpperCase();
       } else {
         return res.status(401).json({
           error: 'Unauthorized: Invalid test user identifier',
@@ -233,6 +236,16 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
             .where(eq(users.id, dbUserResult[0].user.id));
         }
       }
+    } else if (lookupNik) {
+      dbUserResult = await db
+        .select({
+          user: users,
+          role: roles,
+        })
+        .from(users)
+        .leftJoin(roles, eq(users.roleId, roles.id))
+        .where(eq(users.nik, lookupNik))
+        .limit(1);
     } else if (lookupEmail) {
       dbUserResult = await db
         .select({
@@ -292,7 +305,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     req.user = {
       id: user.id,
       uid: user.uid,
-      email: user.email,
+      nik: user.nik,
+      email: user.email ?? null,
       name: user.name,
       avatarUrl: user.avatarUrl ?? null,
       roleId: user.roleId as any,

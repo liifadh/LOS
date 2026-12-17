@@ -4,6 +4,7 @@ import { MasterUser, AuthProfile } from '../../types.ts';
 import {
   Search,
   CheckCircle2,
+  IdCard,
   Mail,
   Phone,
   AlertCircle,
@@ -62,7 +63,8 @@ export const ActiveUsersTableView: React.FC<ActiveUsersTableViewProps> = ({
       const q = search.toLowerCase();
       const matchesSearch =
         u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
+        u.nik.toLowerCase().includes(q) ||
+        (u.email && u.email.toLowerCase().includes(q)) ||
         (u.department && u.department.toLowerCase().includes(q)) ||
         (u.jobTitle && u.jobTitle.toLowerCase().includes(q)) ||
         (u.phone && u.phone.includes(search));
@@ -118,7 +120,7 @@ export const ActiveUsersTableView: React.FC<ActiveUsersTableViewProps> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama pengguna, email, atau telepon..."
+              placeholder="Cari nama pengguna, NIK, atau telepon..."
               className="w-full h-10 sm:h-9 pl-9 pr-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700/80 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
             />
           </div>
@@ -205,10 +207,16 @@ export const ActiveUsersTableView: React.FC<ActiveUsersTableViewProps> = ({
                   </div>
 
                   <div className="space-y-1 text-[11px] font-mono text-slate-600 dark:text-slate-300">
-                    <div className="flex items-center gap-1.5 break-all">
-                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{usr.email}</span>
+                    <div className="flex items-center gap-1.5">
+                      <IdCard className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{usr.nik}</span>
                     </div>
+                    {usr.email && (
+                      <div className="flex items-center gap-1.5 break-all text-slate-500 dark:text-slate-400">
+                        <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{usr.email}</span>
+                      </div>
+                    )}
                     {usr.phone && (
                       <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                         <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -235,7 +243,7 @@ export const ActiveUsersTableView: React.FC<ActiveUsersTableViewProps> = ({
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-4 w-12 text-center">#</th>
                 <th className="py-3 px-4">Nama Pengguna</th>
-                <th className="py-3 px-4">Email Perusahaan</th>
+                <th className="py-3 px-4">NIK</th>
                 <th className="py-3 px-4">Peran</th>
                 <th className="py-3 px-4">No. Telepon / Kontak</th>
                 <th className="py-3 px-4 text-center">Status</th>
@@ -286,10 +294,15 @@ export const ActiveUsersTableView: React.FC<ActiveUsersTableViewProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-mono text-[11px]">
-                        <span className="flex items-center gap-1.5">
-                          <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                          <span>{usr.email}</span>
-                        </span>
+                        <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                          <IdCard className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                          <span>{usr.nik}</span>
+                        </div>
+                        {usr.email && (
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[200px]">
+                            {usr.email}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span

@@ -42,8 +42,9 @@ export type Permission =
 
 export interface AuthenticatedUser {
   id: string; // Database UUID
-  uid?: string | null; // Firebase UID
-  email: string;
+  uid?: string | null; // Optional legacy UID
+  nik: string; // Nomor Induk Karyawan
+  email?: string | null;
   name: string;
   avatarUrl?: string | null;
   roleId: RoleId;

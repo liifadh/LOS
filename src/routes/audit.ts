@@ -202,6 +202,7 @@ auditRouter.get('/api/audit-logs', requireAuth, async (req: Request, res: Respon
       const term = `%${search.trim()}%`;
       conditions.push(sql`(
         u.name ILIKE ${term}
+        OR u.nik ILIKE ${term}
         OR u.email ILIKE ${term}
         OR a.action ILIKE ${term}
         OR a.entity ILIKE ${term}
@@ -273,6 +274,7 @@ auditRouter.get('/api/audit-logs', requireAuth, async (req: Request, res: Respon
         a.new_value AS "newValue",
         a.timestamp,
         u.name AS "actorName",
+        u.nik AS "actorNik",
         u.email AS "actorEmail",
         u.role_id AS "actorRoleId",
         l.lead_number AS "leadNumber",
@@ -285,6 +287,7 @@ auditRouter.get('/api/audit-logs', requireAuth, async (req: Request, res: Respon
         c.contact_name AS "customerName",
         c.company_name AS "customerCompany",
         tu.name AS "targetUserName",
+        tu.nik AS "targetUserNik",
         tu.email AS "targetUserEmail",
         sv.name AS "serviceName",
         fl.id::text AS "followUpLeadId",

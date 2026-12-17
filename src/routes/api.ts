@@ -5,9 +5,8 @@ import {
   users, 
   roles
 } from '../db/schema.ts';
-import { eq, and, desc, sql, or } from 'drizzle-orm';
+import { eq, and, desc, sql } from 'drizzle-orm';
 import { requireAuth, requirePermission, SESSION_COOKIE_NAME, getSessionCookieOptions } from '../middleware/auth.ts';
-import { adminAuth } from '../lib/firebase-admin.ts';
 import { logAuditEvent } from '../services/audit.ts';
 import { hashPassword, verifyPassword, createSessionToken } from '../lib/password.ts';
 import { customerRouter } from './customers.ts';
@@ -20,6 +19,7 @@ import { notificationRouter } from './notifications.ts';
 import { aiRouter } from './ai.ts';
 import { auditRouter } from './audit.ts';
 import { reportsRouter } from './reports.ts';
+import { chatRouter } from './chat.ts';
 import { createNotification, notifyUsersByRoles } from '../services/notifications.ts';
 
 export const apiRouter = Router();
@@ -35,12 +35,18 @@ apiRouter.use(notificationRouter);
 apiRouter.use(aiRouter);
 apiRouter.use(auditRouter);
 apiRouter.use(reportsRouter);
+apiRouter.use(chatRouter);
 
 // ==========================================
 // 1. IDENTITY, LOGIN, REGISTRATION & APPROVAL
 // ==========================================
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NIK_REGEX = /^[A-Z0-9._/-]{3,32}$/;
+
+function normalizeNik(value: unknown): string {
+  return typeof value === 'string' ? value.trim().toUpperCase() : '';
+}
 
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
 const authAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -66,7 +72,7 @@ function checkAuthRateLimit(key: string, maxAttempts: number): boolean {
 
 /**
  * POST /api/auth/register
- * Public self-registration endpoint.
+ * Public self-registration endpoint using Nomor Induk Karyawan (NIK).
  * Always creates account in PENDING state (isActive: false, roleId: null)
  * until Master Admin confirms and assigns an explicit role.
  */
@@ -81,6 +87,7 @@ apiRouter.post('/api/auth/register', async (req: Request, res: Response) => {
     }
 
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const normalizedNik = normalizeNik(req.body?.nik);
     const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const rawPhone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
     const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -92,7 +99,14 @@ apiRouter.post('/api/auth/register', async (req: Request, res: Response) => {
       });
     }
 
-    if (!rawEmail || rawEmail.length > 180 || !EMAIL_REGEX.test(rawEmail)) {
+    if (!normalizedNik || !NIK_REGEX.test(normalizedNik)) {
+      return res.status(400).json({
+        error: 'Nomor Induk Karyawan (NIK) wajib diisi (3–32 karakter: huruf, angka, titik, garis bawah, atau tanda hubung).',
+        code: 'INVALID_NIK',
+      });
+    }
+
+    if (rawEmail && (rawEmail.length > 180 || !EMAIL_REGEX.test(rawEmail))) {
       return res.status(400).json({
         error: 'Format email tidak valid.',
         code: 'INVALID_EMAIL',
@@ -113,23 +127,38 @@ apiRouter.post('/api/auth/register', async (req: Request, res: Response) => {
       });
     }
 
-    const existing = await db
+    const existingNik = await db
       .select({ id: users.id, registrationStatus: users.registrationStatus })
       .from(users)
-      .where(eq(users.email, rawEmail))
+      .where(eq(users.nik, normalizedNik))
       .limit(1);
 
-    if (existing.length > 0) {
-      if (existing[0].registrationStatus === 'PENDING') {
+    if (existingNik.length > 0) {
+      if (existingNik[0].registrationStatus === 'PENDING') {
         return res.status(409).json({
-          error: 'Email ini sudah terdaftar dan sedang menunggu konfirmasi Master Admin.',
+          error: 'NIK ini sudah terdaftar dan sedang menunggu konfirmasi Master Admin.',
           code: 'ACCOUNT_PENDING_APPROVAL',
         });
       }
       return res.status(409).json({
-        error: 'Email sudah terdaftar. Silakan masuk menggunakan akun Anda.',
-        code: 'EMAIL_ALREADY_REGISTERED',
+        error: 'NIK sudah terdaftar. Silakan masuk menggunakan NIK dan kata sandi Anda.',
+        code: 'NIK_ALREADY_REGISTERED',
       });
+    }
+
+    if (rawEmail) {
+      const existingEmail = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, rawEmail))
+        .limit(1);
+
+      if (existingEmail.length > 0) {
+        return res.status(409).json({
+          error: 'Email opsional ini sudah digunakan oleh akun karyawan lain.',
+          code: 'EMAIL_ALREADY_REGISTERED',
+        });
+      }
     }
 
     const passwordHash = hashPassword(rawPassword);
@@ -138,7 +167,8 @@ apiRouter.post('/api/auth/register', async (req: Request, res: Response) => {
       .insert(users)
       .values({
         name: rawName,
-        email: rawEmail,
+        nik: normalizedNik,
+        email: rawEmail || null,
         phone: rawPhone,
         passwordHash,
         roleId: null, // Strictly unassigned until Master Admin confirms
@@ -147,6 +177,7 @@ apiRouter.post('/api/auth/register', async (req: Request, res: Response) => {
       })
       .returning({
         id: users.id,
+        nik: users.nik,
         name: users.name,
         email: users.email,
         phone: users.phone,
@@ -159,7 +190,7 @@ apiRouter.post('/api/auth/register', async (req: Request, res: Response) => {
       roleIds: ['MASTER_ADMIN'],
       type: 'USER_PENDING_APPROVAL',
       title: 'Pendaftaran Akun Baru',
-      message: `${created.name} (${created.email}) mendaftar dan menunggu konfirmasi peran.`,
+      message: `${created.name} (NIK: ${created.nik}) mendaftar dan menunggu konfirmasi peran.`,
       entityType: 'users',
       entityId: created.id,
     });
@@ -175,243 +206,49 @@ apiRouter.post('/api/auth/register', async (req: Request, res: Response) => {
   }
 });
 
-function sanitizeOptionalAvatarUrl(rawUrl: unknown): string | null {
-  if (typeof rawUrl !== 'string') return null;
-  const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 500) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return null;
-    }
-    return parsed.toString();
-  } catch {
-    return null;
-  }
-}
-
 /**
- * POST /api/auth/register-google
- * Public self-registration endpoint via verified Google Sign-In (Firebase ID Token).
- * Always creates new accounts in PENDING state (isActive: false, roleId: null)
- * until Master Admin confirms and assigns an explicit role.
+ * Legacy Google OAuth endpoints disabled — authentication uses NIK + password.
  */
-apiRouter.post('/api/auth/register-google', async (req: Request, res: Response) => {
-  try {
-    const ipKey = req.ip || 'unknown';
-    if (!checkAuthRateLimit(`register_google:${ipKey}`, 20)) {
-      return res.status(429).json({
-        error: 'Terlalu banyak percobaan pendaftaran Google. Silakan coba lagi beberapa menit.',
-        code: 'RATE_LIMIT_EXCEEDED',
-      });
-    }
+apiRouter.post('/api/auth/register-google', (_req: Request, res: Response) => {
+  return res.status(410).json({
+    error: 'Pendaftaran menggunakan Google telah dinonaktifkan. Silakan mendaftar menggunakan Nomor Induk Karyawan (NIK).',
+    code: 'GOOGLE_LOGIN_DISABLED',
+  });
+});
 
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({
-        error: 'Token otentikasi Google tidak ditemukan.',
-        code: 'AUTH_TOKEN_MISSING',
-      });
-    }
-
-    const idToken = authHeader.substring(7).trim();
-    if (!idToken) {
-      return res.status(401).json({
-        error: 'Token otentikasi Google tidak valid.',
-        code: 'AUTH_INVALID_TOKEN',
-      });
-    }
-
-    let decodedToken;
-    try {
-      decodedToken = await adminAuth.verifyIdToken(idToken);
-    } catch {
-      return res.status(401).json({
-        error: 'Token Google tidak valid atau telah kedaluwarsa. Silakan coba lagi.',
-        code: 'AUTH_INVALID_TOKEN',
-      });
-    }
-
-    const uid = typeof decodedToken.uid === 'string' ? decodedToken.uid.trim() : '';
-    const verifiedEmail =
-      typeof decodedToken.email === 'string' ? decodedToken.email.trim().toLowerCase() : '';
-
-    if (!uid || !verifiedEmail || !EMAIL_REGEX.test(verifiedEmail)) {
-      return res.status(400).json({
-        error: 'Akun Google tidak memiliki alamat email yang valid.',
-        code: 'INVALID_EMAIL',
-      });
-    }
-
-    if (decodedToken.email_verified !== true) {
-      return res.status(403).json({
-        error: 'Alamat email Google Anda belum terverifikasi.',
-        code: 'EMAIL_NOT_VERIFIED',
-      });
-    }
-
-    const existing = await db
-      .select({
-        user: users,
-        role: roles,
-      })
-      .from(users)
-      .leftJoin(roles, eq(users.roleId, roles.id))
-      .where(or(eq(users.uid, uid), eq(users.email, verifiedEmail)))
-      .limit(1);
-
-    if (existing.length > 0) {
-      const { user: existingUser, role: existingRole } = existing[0];
-
-      if (existingUser.uid && existingUser.uid !== uid) {
-        return res.status(409).json({
-          error: 'Email ini sudah tertaut ke akun Google lain. Silakan hubungi Master Admin.',
-          code: 'EMAIL_UID_CONFLICT',
-        });
-      }
-
-      if (existingUser.registrationStatus === 'PENDING') {
-        return res.status(409).json({
-          error: 'Akun Google ini sudah terdaftar dan sedang menunggu konfirmasi Master Admin.',
-          code: 'ACCOUNT_PENDING_APPROVAL',
-        });
-      }
-
-      if (existingUser.registrationStatus === 'REJECTED') {
-        return res.status(403).json({
-          error: 'Pendaftaran akun Google ini ditolak oleh Master Admin.',
-          code: 'ACCOUNT_REJECTED',
-        });
-      }
-
-      if (!existingUser.isActive || !existingUser.roleId || !existingRole) {
-        return res.status(403).json({
-          error: 'Akun ini terdaftar namun tidak aktif. Hubungi Master Admin untuk mengaktifkannya.',
-          code: 'USER_INACTIVE',
-        });
-      }
-
-      // Already approved and active: link UID if missing and sign the user in seamlessly
-      if (!existingUser.uid) {
-        await db
-          .update(users)
-          .set({ uid, updatedAt: new Date() })
-          .where(eq(users.id, existingUser.id));
-      }
-
-      const token = createSessionToken(existingUser.id);
-      res.cookie(SESSION_COOKIE_NAME, token, {
-        ...getSessionCookieOptions(req),
-        maxAge: 12 * 60 * 60 * 1000,
-      });
-
-      await logAuditEvent({
-        userId: existingUser.id,
-        action: 'LOGIN_SUCCESS',
-        entity: 'users',
-        entityId: existingUser.id,
-        newValue: { email: existingUser.email, role: existingUser.roleId, method: 'GOOGLE' },
-        ipAddress: req.ip,
-      });
-
-      return res.json({
-        alreadyRegistered: true,
-        token,
-        user: {
-          id: existingUser.id,
-          email: existingUser.email,
-          name: existingUser.name,
-          avatarUrl: existingUser.avatarUrl ?? null,
-          roleId: existingUser.roleId,
-          roleName: existingRole.name,
-          permissions: (existingRole.permissions as string[]) || [],
-          isActive: existingUser.isActive,
-        },
-      });
-    }
-
-    const rawDisplayName =
-      typeof decodedToken.name === 'string' ? decodedToken.name.trim() : '';
-    const emailPrefix = verifiedEmail.split('@')[0] || 'Pengguna';
-    const resolvedName = rawDisplayName.length >= 2 ? rawDisplayName.slice(0, 120) : emailPrefix;
-    const avatarUrl = sanitizeOptionalAvatarUrl(decodedToken.picture);
-
-    const [created] = await db
-      .insert(users)
-      .values({
-        uid,
-        name: resolvedName,
-        email: verifiedEmail,
-        avatarUrl,
-        phone: null,
-        passwordHash: null,
-        roleId: null, // Strictly unassigned until Master Admin confirms
-        registrationStatus: 'PENDING',
-        isActive: false,
-      })
-      .returning({
-        id: users.id,
-        name: users.name,
-        email: users.email,
-        phone: users.phone,
-        avatarUrl: users.avatarUrl,
-        registrationStatus: users.registrationStatus,
-        isActive: users.isActive,
-        createdAt: users.createdAt,
-      });
-
-    await notifyUsersByRoles({
-      roleIds: ['MASTER_ADMIN'],
-      type: 'USER_PENDING_APPROVAL',
-      title: 'Pendaftaran Akun Google Baru',
-      message: `${created.name} (${created.email}) mendaftar dengan Google dan menunggu konfirmasi peran.`,
-      entityType: 'users',
-      entityId: created.id,
-    });
-
-    return res.status(201).json({
-      data: created,
-      message:
-        'Registrasi dengan akun Google berhasil dikirim. Akun Anda sedang menunggu konfirmasi dan penetapan peran oleh Master Admin.',
-    });
-  } catch (err: any) {
-    if (err?.code === '23505') {
-      return res.status(409).json({
-        error: 'Akun Google ini sudah terdaftar. Silakan masuk atau tunggu konfirmasi Master Admin.',
-        code: 'EMAIL_ALREADY_REGISTERED',
-      });
-    }
-    console.error('POST /api/auth/register-google error:', err);
-    return res.status(500).json({ error: 'Terjadi kesalahan saat memproses registrasi Google.' });
-  }
+apiRouter.post('/api/auth/google', (_req: Request, res: Response) => {
+  return res.status(410).json({
+    error: 'Masuk menggunakan Google telah dinonaktifkan. Silakan masuk menggunakan Nomor Induk Karyawan (NIK) dan kata sandi.',
+    code: 'GOOGLE_LOGIN_DISABLED',
+  });
 });
 
 /**
  * POST /api/auth/login
- * Email + Password login endpoint.
+ * NIK + Password login endpoint.
  * Rejects unconfirmed (PENDING), rejected (REJECTED), or inactive accounts.
  */
 apiRouter.post('/api/auth/login', async (req: Request, res: Response) => {
   try {
-    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const normalizedNik = normalizeNik(req.body?.nik);
     const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
 
-    if (!rawEmail || !rawPassword) {
+    if (!normalizedNik || !rawPassword) {
       return res.status(400).json({
-        error: 'Email dan kata sandi wajib diisi.',
+        error: 'Nomor Induk Karyawan (NIK) dan kata sandi wajib diisi.',
         code: 'CREDENTIALS_REQUIRED',
       });
     }
 
     if (rawPassword.length > 128) {
       return res.status(401).json({
-        error: 'Email atau kata sandi salah.',
+        error: 'Nomor Induk Karyawan (NIK) atau kata sandi salah.',
         code: 'INVALID_CREDENTIALS',
       });
     }
 
     const ipKey = req.ip || 'unknown';
-    if (!checkAuthRateLimit(`login:${ipKey}:${rawEmail}`, 20)) {
+    if (!checkAuthRateLimit(`login:${ipKey}:${normalizedNik}`, 20)) {
       return res.status(429).json({
         error: 'Terlalu banyak percobaan masuk. Silakan coba lagi dalam 15 menit.',
         code: 'RATE_LIMIT_EXCEEDED',
@@ -425,28 +262,21 @@ apiRouter.post('/api/auth/login', async (req: Request, res: Response) => {
       })
       .from(users)
       .leftJoin(roles, eq(users.roleId, roles.id))
-      .where(eq(users.email, rawEmail))
+      .where(eq(users.nik, normalizedNik))
       .limit(1);
 
     if (found.length === 0) {
       return res.status(401).json({
-        error: 'Email atau kata sandi salah.',
+        error: 'Nomor Induk Karyawan (NIK) atau kata sandi salah.',
         code: 'INVALID_CREDENTIALS',
       });
     }
 
     const { user, role } = found[0];
 
-    if (!user.passwordHash) {
+    if (!user.passwordHash || !verifyPassword(rawPassword, user.passwordHash)) {
       return res.status(401).json({
-        error: 'Akun ini terdaftar menggunakan Google. Silakan masuk dengan tombol Masuk dengan Google.',
-        code: 'GOOGLE_ACCOUNT_ONLY',
-      });
-    }
-
-    if (!verifyPassword(rawPassword, user.passwordHash)) {
-      return res.status(401).json({
-        error: 'Email atau kata sandi salah.',
+        error: 'Nomor Induk Karyawan (NIK) atau kata sandi salah.',
         code: 'INVALID_CREDENTIALS',
       });
     }
@@ -484,7 +314,7 @@ apiRouter.post('/api/auth/login', async (req: Request, res: Response) => {
       action: 'LOGIN_SUCCESS',
       entity: 'users',
       entityId: user.id,
-      newValue: { email: user.email, role: user.roleId, method: 'PASSWORD' },
+      newValue: { nik: user.nik, role: user.roleId, method: 'NIK_PASSWORD' },
       ipAddress: req.ip,
     });
 
@@ -492,7 +322,8 @@ apiRouter.post('/api/auth/login', async (req: Request, res: Response) => {
       token,
       user: {
         id: user.id,
-        email: user.email,
+        nik: user.nik,
+        email: user.email ?? null,
         name: user.name,
         avatarUrl: user.avatarUrl ?? null,
         roleId: user.roleId,
@@ -504,48 +335,6 @@ apiRouter.post('/api/auth/login', async (req: Request, res: Response) => {
   } catch (err) {
     console.error('POST /api/auth/login error:', err);
     return res.status(500).json({ error: 'Terjadi kesalahan saat memproses login.' });
-  }
-});
-
-/**
- * POST /api/auth/google
- * Exchanges a verified Firebase ID Token (Google Sign-In) for a signed HIBA session cookie & bearer token.
- */
-apiRouter.post('/api/auth/google', requireAuth, async (req: Request, res: Response) => {
-  try {
-    const authUser = req.user!;
-    const token = createSessionToken(authUser.id);
-
-    res.cookie(SESSION_COOKIE_NAME, token, {
-      ...getSessionCookieOptions(req),
-      maxAge: 12 * 60 * 60 * 1000,
-    });
-
-    await logAuditEvent({
-      userId: authUser.id,
-      action: 'LOGIN_SUCCESS',
-      entity: 'users',
-      entityId: authUser.id,
-      newValue: { email: authUser.email, role: authUser.roleId, method: 'GOOGLE' },
-      ipAddress: req.ip,
-    });
-
-    return res.json({
-      token,
-      user: {
-        id: authUser.id,
-        email: authUser.email,
-        name: authUser.name,
-        avatarUrl: authUser.avatarUrl ?? null,
-        roleId: authUser.roleId,
-        roleName: authUser.roleName,
-        permissions: authUser.permissions,
-        isActive: authUser.isActive,
-      },
-    });
-  } catch (err) {
-    console.error('POST /api/auth/google error:', err);
-    return res.status(500).json({ error: 'Terjadi kesalahan saat memproses login Google.' });
   }
 });
 
@@ -571,6 +360,7 @@ apiRouter.get(
       const pendingUsers = await db
         .select({
           id: users.id,
+          nik: users.nik,
           name: users.name,
           email: users.email,
           phone: users.phone,
@@ -606,6 +396,7 @@ apiRouter.get(
       const allUsers = await db
         .select({
           id: users.id,
+          nik: users.nik,
           name: users.name,
           email: users.email,
           phone: users.phone,
@@ -674,6 +465,7 @@ apiRouter.post(
       const existing = await db
         .select({
           id: users.id,
+          nik: users.nik,
           email: users.email,
           name: users.name,
           roleId: users.roleId,
@@ -709,6 +501,7 @@ apiRouter.post(
         .where(eq(users.id, targetUserId))
         .returning({
           id: users.id,
+          nik: users.nik,
           name: users.name,
           email: users.email,
           phone: users.phone,
@@ -861,6 +654,7 @@ apiRouter.patch(
       const existingRows = await db
         .select({
           id: users.id,
+          nik: users.nik,
           name: users.name,
           email: users.email,
           phone: users.phone,
@@ -982,6 +776,7 @@ apiRouter.patch(
         .where(eq(users.id, targetUserId))
         .returning({
           id: users.id,
+          nik: users.nik,
           name: users.name,
           email: users.email,
           phone: users.phone,
@@ -1105,6 +900,7 @@ apiRouter.put(
       const existingRows = await db
         .select({
           id: users.id,
+          nik: users.nik,
           name: users.name,
           email: users.email,
           passwordHash: users.passwordHash,
@@ -1144,7 +940,7 @@ apiRouter.put(
         entity: 'users',
         entityId: targetUserId,
         newValue: {
-          targetEmail: targetUser.email,
+          targetNik: targetUser.nik,
           mode: targetUser.passwordHash ? 'RESET' : 'INITIAL_SET',
         },
         ipAddress: req.ip,
@@ -1175,7 +971,8 @@ const handleGetAuthMe = async (req: Request, res: Response) => {
   return res.json({
     user: {
       id: user.id,
-      email: user.email,
+      nik: user.nik,
+      email: user.email ?? null,
       name: user.name,
       avatarUrl: user.avatarUrl ?? null,
       roleId: user.roleId,

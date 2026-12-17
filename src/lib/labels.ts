@@ -35,6 +35,8 @@ export function formatPipelineStage(val?: string | null): string {
       return 'Negosiasi';
     case 'CLOSED_WON':
       return 'Closing Berhasil';
+    case 'CLOSED_LOST':
+      return 'Tidak Closing (Lost)';
     default:
       return fallbackFormat(val);
   }
@@ -527,6 +529,8 @@ const AUDIT_FIELD_LABELS: Record<string, string> = {
   method: 'Metode Masuk',
   code: 'Kode',
   name: 'Nama',
+  nik: 'NIK',
+  targetNik: 'NIK Target',
   targetEmail: 'Email Target',
   subject: 'Subjek',
 };
@@ -646,6 +650,7 @@ export function formatAuditFieldValue(
       if (str === 'RESET') return 'Reset oleh Admin';
       return fallbackFormat(str);
     case 'method':
+      if (str === 'NIK_PASSWORD') return 'NIK & Kata Sandi';
       if (str === 'PASSWORD') return 'Email & Kata Sandi';
       if (str === 'GOOGLE') return 'Akun Google';
       return fallbackFormat(str);

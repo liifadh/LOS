@@ -23,6 +23,7 @@ import {
   Image as ImageIcon,
   Save,
   RotateCcw,
+  IdCard,
 } from 'lucide-react';
 
 export type ProfileSubTab = 'overview' | 'edit' | 'security';
@@ -861,10 +862,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <dl className="divide-y divide-slate-200 dark:divide-slate-800/70 text-sm">
               <div className="py-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
                 <dt className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 shrink-0">
-                  <Mail className="w-3.5 h-3.5 text-slate-500" />
-                  Email Akun
+                  <IdCard className="w-3.5 h-3.5 text-slate-500" />
+                  Nomor Induk Karyawan (NIK)
                 </dt>
-                <dd className="text-xs font-medium text-slate-900 dark:text-white sm:text-right break-all">{current?.email || profile.email}</dd>
+                <dd className="text-xs font-mono font-semibold text-slate-900 dark:text-white sm:text-right">{current?.nik || profile.nik}</dd>
+              </div>
+              <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+                <dt className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 shrink-0">
+                  <Mail className="w-3.5 h-3.5 text-slate-500" />
+                  Email (Opsional)
+                </dt>
+                <dd className="text-xs font-medium text-slate-900 dark:text-white sm:text-right break-all">{current?.email || profile.email || 'Tidak dicantumkan'}</dd>
               </div>
               <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
                 <dt className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 shrink-0">
@@ -1160,19 +1168,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             <dl className="divide-y divide-slate-200 dark:divide-slate-800/70 text-xs">
               <div className="py-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
-                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Email Terdaftar</dt>
-                <dd className="font-medium text-slate-900 dark:text-white sm:text-right break-all">{current?.email || profile.email}</dd>
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">NIK Terdaftar</dt>
+                <dd className="font-mono font-semibold text-slate-900 dark:text-white sm:text-right">{current?.nik || profile.nik}</dd>
               </div>
               <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
-                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Login Email &amp; Kata Sandi</dt>
+                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Login NIK &amp; Kata Sandi</dt>
                 <dd className={current?.hasPassword ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-amber-600 dark:text-amber-400 font-medium'}>
                   {current?.hasPassword ? 'Aktif' : 'Belum diatur'}
-                </dd>
-              </div>
-              <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
-                <dt className="text-slate-500 dark:text-slate-400 shrink-0">Akun Google</dt>
-                <dd className={current?.hasGoogleLinked ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}>
-                  {current?.hasGoogleLinked ? 'Terhubung' : 'Belum terhubung'}
                 </dd>
               </div>
               <div className="py-3 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
@@ -1195,7 +1197,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {current?.hasPassword
                   ? 'Masukkan kata sandi saat ini untuk menggantinya dengan yang baru.'
-                  : 'Akun Anda saat ini masuk lewat Google. Anda dapat menambahkan kata sandi agar bisa masuk lewat email.'}
+                  : 'Tambahkan kata sandi untuk login menggunakan NIK Anda.'}
               </p>
             </div>
 

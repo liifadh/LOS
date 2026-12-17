@@ -187,6 +187,7 @@ masterRouter.get('/api/master/users/marketing', requireAuth, async (req: Request
   const marketingUsers = await db
     .select({
       id: users.id,
+      nik: users.nik,
       name: users.name,
       email: users.email,
       roleId: users.roleId,
@@ -226,6 +227,7 @@ masterRouter.get('/api/master/users/admin-leads', requireAuth, async (req: Reque
   const adminLeadsUsers = await db
     .select({
       id: users.id,
+      nik: users.nik,
       name: users.name,
       email: users.email,
       roleId: users.roleId,
@@ -266,6 +268,7 @@ masterRouter.get('/api/master/users/customer-service', requireAuth, async (req: 
   const csUsers = await db
     .select({
       id: users.id,
+      nik: users.nik,
       name: users.name,
       email: users.email,
       roleId: users.roleId,
@@ -309,6 +312,7 @@ masterRouter.get('/api/master/users', requireAuth, async (req: Request, res: Res
   const allActiveUsers = await db
     .select({
       id: users.id,
+      nik: users.nik,
       name: users.name,
       email: users.email,
       roleId: users.roleId,

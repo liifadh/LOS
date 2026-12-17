@@ -1,7 +1,5 @@
 // src/App.tsx
 import React, { useState, useEffect, useCallback } from 'react';
-import { auth } from './lib/firebase.ts';
-import { signOut, onAuthStateChanged, User } from 'firebase/auth';
 import { AuthProfile, UserNotification } from './types.ts';
 import { getAuthHeaders, setCustomDevToken, getCustomDevToken, fetchApi } from './lib/api.ts';
 import { useTheme } from './lib/theme.ts';
@@ -20,7 +18,7 @@ import { AuditLogView } from './components/audit/AuditLogView.tsx';
 import { WorkflowFlowchartView } from './components/workflow/WorkflowFlowchartView.tsx';
 import { MarketingPerformanceView } from './components/reports/MarketingPerformanceView.tsx';
 import { MarketingPersonalPerformanceView } from './components/reports/MarketingPersonalPerformanceView.tsx';
-import { AssistantWidget } from './components/ai/AssistantWidget.tsx';
+import { TeamChatWidget } from './components/chat/TeamChatWidget.tsx';
 import { 
   Building2, 
   Target, 
@@ -36,7 +34,6 @@ import {
 
 export default function App() {
   const { themeMode, setThemeMode } = useTheme();
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -173,24 +170,14 @@ export default function App() {
     [fetchNotifications]
   );
 
-  // Listen to Firebase auth changes, in-memory tokens, and HttpOnly session cookie
+  // Verify existing in-memory token or HttpOnly session cookie on initial mount
   useEffect(() => {
     const devToken = getCustomDevToken();
     if (devToken) {
       fetchUserProfile();
-      return;
+    } else {
+      fetchUserProfile({ silentOnMissingAuth: true });
     }
-
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (user) {
-        await fetchUserProfile();
-      } else {
-        await fetchUserProfile({ silentOnMissingAuth: true });
-      }
-    });
-
-    return () => unsubscribe();
   }, [fetchUserProfile]);
 
   // Poll notifications periodically & refresh on tab focus when signed in
@@ -324,12 +311,6 @@ export default function App() {
     } catch {
       // Ignore network errors during logout cookie cleanup
     }
-    try {
-      await signOut(auth);
-    } catch (err) {
-      console.error('Sign out error:', err);
-    }
-    setFirebaseUser(null);
     setProfile(null);
     setPendingUsersCount(0);
     setNotifications([]);
@@ -837,8 +818,8 @@ export default function App() {
         </main>
       </div>
 
-      {/* Role-Aware Floating AI Assistant */}
-      <AssistantWidget profile={profile} />
+      {/* Cross-Role Team Chat */}
+      <TeamChatWidget profile={profile} />
     </div>
   );
 }

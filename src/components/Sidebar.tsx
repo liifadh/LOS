@@ -485,8 +485,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                 {profile.name}
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                {profile.email}
+              <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                NIK: {profile.nik}
               </div>
             </div>
           </button>

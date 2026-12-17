@@ -31,8 +31,9 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    uid: text('uid').unique(), // Optional link to Firebase UID
-    email: text('email').notNull().unique(),
+    uid: text('uid').unique(), // Optional legacy UID
+    nik: text('nik').notNull().unique(), // Nomor Induk Karyawan (identitas login utama)
+    email: text('email'), // Email opsional karyawan
     name: text('name').notNull(),
     passwordHash: text('password_hash'),
     roleId: text('role_id').references(() => roles.id),
@@ -59,7 +60,11 @@ export const users = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    index('idx_users_nik').on(table.nik),
     index('idx_users_email').on(table.email),
+    uniqueIndex('uq_users_email_nonnull')
+      .on(table.email)
+      .where(sql`${table.email} IS NOT NULL`),
     index('idx_users_role').on(table.roleId),
     index('idx_users_username').on(table.username),
   ]
@@ -470,6 +475,61 @@ export const notifications = pgTable(
   (table) => [
     index('idx_notifications_user_read_created').on(table.userId, table.isRead, table.createdAt),
   ]
+);
+
+// ==========================================
+// 10. CROSS-ROLE TEAM CHAT & ATTACHMENTS
+// ==========================================
+
+export const teamChatMessages = pgTable(
+  'team_chat_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    channelRole: text('channel_role').notNull(), // 'ALL' | RoleId | 'DM:<minUserId>:<maxUserId>'
+    senderId: uuid('sender_id')
+      .notNull()
+      .references(() => users.id),
+    recipientId: uuid('recipient_id').references(() => users.id), // Non-null only for 1-on-1 direct account chats
+    senderRoleId: text('sender_role_id').notNull(),
+    content: text('content').default('').notNull(),
+    replyToId: uuid('reply_to_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_team_chat_channel_created').on(table.channelRole, table.createdAt),
+    index('idx_team_chat_sender').on(table.senderId),
+    index('idx_team_chat_recipient').on(table.recipientId, table.createdAt),
+  ]
+);
+
+export const teamChatAttachments = pgTable(
+  'team_chat_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => teamChatMessages.id, { onDelete: 'cascade' }),
+    fileName: text('file_name').notNull(),
+    mimeType: text('mime_type').notNull(),
+    fileSize: integer('file_size').notNull(),
+    isImage: boolean('is_image').default(false).notNull(),
+    dataBase64: text('data_base64').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('idx_team_chat_attachments_message').on(table.messageId)]
+);
+
+export const teamChatReads = pgTable(
+  'team_chat_reads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channelRole: text('channel_role').notNull(),
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('uq_team_chat_reads_user_channel').on(table.userId, table.channelRole)]
 );
 
 // ==========================================

@@ -1,5 +1,4 @@
 // src/lib/api.ts
-import { auth } from './firebase.ts';
 
 let inMemoryAuthToken: string | null = null;
 
@@ -24,16 +23,6 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
   if (token) {
     return {
       'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-    };
-  }
-
-  const currentUser = auth.currentUser;
-  if (currentUser) {
-    const idToken = await currentUser.getIdToken();
-    return {
-      'Authorization': `Bearer ${idToken}`,
       'Content-Type': 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
     };

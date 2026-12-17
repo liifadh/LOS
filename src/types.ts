@@ -17,7 +17,8 @@ export interface SocialLinks {
 
 export interface AuthProfile {
   id: string;
-  email: string;
+  nik: string;
+  email?: string | null;
   name: string;
   avatarUrl?: string | null;
   roleId: RoleId;
@@ -28,7 +29,8 @@ export interface AuthProfile {
 
 export interface UserProfileData {
   id: string;
-  email: string;
+  nik: string;
+  email?: string | null;
   name: string;
   username: string | null;
   phone: string | null;
@@ -80,8 +82,9 @@ export interface MasterPipelineStage {
 
 export interface MasterUser {
   id: string;
+  nik: string;
   name: string;
-  email: string;
+  email?: string | null;
   roleId: RoleId;
   phone?: string | null;
   jobTitle?: string | null;
@@ -92,8 +95,9 @@ export interface MasterUser {
 
 export interface PendingUser {
   id: string;
+  nik: string;
   name: string;
-  email: string;
+  email?: string | null;
   phone?: string | null;
   registrationStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   isActive: boolean;
@@ -401,10 +405,10 @@ export interface LeadReassignment {
 export interface LeadDetail extends LeadListItem {
   service: MasterService;
   source: MasterLeadSource;
-  assignee: { id: string; name: string; email: string } | null;
-  initialOwner?: { id: string; name: string; email: string } | null;
-  closingOwner?: { id: string; name: string; email: string } | null;
-  creator: { id: string; name: string; email: string } | null;
+  assignee: { id: string; name: string; email?: string | null } | null;
+  initialOwner?: { id: string; name: string; email?: string | null } | null;
+  closingOwner?: { id: string; name: string; email?: string | null } | null;
+  creator: { id: string; name: string; email?: string | null } | null;
   relatedLeads?: RelatedLeadSummary[];
   relationCandidates?: RelatedLeadSummary[];
   followUps: LeadFollowUp[];
@@ -998,6 +1002,223 @@ export interface PersonalMarketingPerformanceReport {
   closedDeals: PersonalClosedDealItem[];
   marketAnalysis: MarketingPerformanceReport['marketAnalysis'];
 }
+
+export type ReportExportLeadStatus =
+  | 'ALL'
+  | 'ACTIVE'
+  | 'LEAD'
+  | 'PELUANG'
+  | 'PENAWARAN'
+  | 'NEGOSIASI'
+  | 'CLOSED_WON'
+  | 'CLOSED_LOST';
+
+export type ReportExportDataset = 'summary' | 'leads' | 'bookings';
+
+export interface ReportExportLeadRow {
+  id: string;
+  leadNumber: string;
+  createdAt: string;
+  customerName: string;
+  customerCompany: string | null;
+  registeredName: string | null;
+  whatsapp: string | null;
+  customerType: string;
+  serviceCode: string;
+  serviceName: string;
+  sourceName: string;
+  originType: string;
+  originGroupLabel: string;
+  assignedToName: string | null;
+  initialOwnerName: string | null;
+  effectiveStage: string;
+  priority: string;
+  slaStatus: 'ON_TIME' | 'DUE_SOON' | 'OVERDUE';
+  budget: number | null;
+  serviceDate: string | null;
+  serviceEndDate: string | null;
+  locationOrigin: string | null;
+  locationDestination: string | null;
+  passengerCount: number | null;
+  bookedValue: number;
+  bookingCount: number;
+  followUpCount: number;
+  lastFollowUpAt: string | null;
+  firstResponseAt: string | null;
+  lostReason: string | null;
+}
+
+export interface ReportExportBookingRow {
+  bookingId: string;
+  bookingNumber: string;
+  leadNumber: string | null;
+  originGroupLabel: string;
+  customerName: string;
+  customerCompany: string | null;
+  registeredName: string | null;
+  serviceCode: string;
+  serviceName: string;
+  bookingDate: string;
+  serviceDate: string;
+  serviceEndDate: string | null;
+  closingOwnerName: string | null;
+  coContributorName: string | null;
+  closingAttributionStatus: string;
+  status: string;
+  invoiceNumber: string | null;
+  invoiceDate: string | null;
+  invoiceStatus: string;
+  suratJalanNumber: string | null;
+  bookedValue: number;
+  paidAmount: number;
+  remainingAmount: number;
+  customerClassification: 'NEW' | 'REPEAT';
+}
+
+export interface MarketingReportExportPayload {
+  mode: 'GLOBAL' | 'PERSONAL';
+  generatedAt: string;
+  ownerName?: string;
+  filters: {
+    serviceLabel: string;
+    serviceCode: string;
+    periodDescription: string;
+    originScope?: PersonalOriginScope;
+    originScopeLabel?: string;
+    leadStatus: ReportExportLeadStatus;
+    leadStatusLabel: string;
+  };
+  summary: {
+    totalLeads: number;
+    activeLeads?: number;
+    totalClosing: number;
+    totalNominal: number;
+    conversionRate: number;
+    nilaiPerLead?: number;
+    averageDealValue?: number;
+    filteredLeadsCount: number;
+    filteredBookingsCount: number;
+    leadStatusBreakdown: {
+      LEAD: number;
+      PELUANG: number;
+      PENAWARAN: number;
+      NEGOSIASI: number;
+      CLOSED_WON: number;
+      CLOSED_LOST: number;
+    };
+  };
+  monthlyTrend?: Array<{
+    fullLabel: string;
+    leads: number;
+    closing: number;
+    nominal: number;
+    conversionRate: number;
+    adminLeads?: number;
+    adminClosing?: number;
+    adminNominal?: number;
+    selfLeads?: number;
+    selfClosing?: number;
+    selfNominal?: number;
+  }>;
+  marketerRanking?: Array<{
+    rank: number | null;
+    name: string;
+    department: string | null;
+    leads: number;
+    closing: number;
+    cr: number;
+    nominal: number;
+    nilaiPerLead: number;
+    score: number;
+    meetsThreshold: boolean;
+  }>;
+  originComparison?: {
+    adminLeads: PersonalOriginBucketMetrics;
+    selfSourced: PersonalOriginBucketMetrics;
+  };
+  leads: ReportExportLeadRow[];
+  bookings: ReportExportBookingRow[];
+}
+
+// ==========================================
+// CROSS-ROLE TEAM CHAT TYPES
+// ==========================================
+
+export type ChatChannelRole =
+  | 'ALL'
+  | 'MASTER_ADMIN'
+  | 'MANAGEMENT'
+  | 'SUPERVISOR'
+  | 'ADMIN_LEADS'
+  | 'MARKETING'
+  | 'CUSTOMER_SERVICE';
+
+export interface ChatAttachmentItem {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  isImage: boolean;
+}
+
+export interface TeamChatMessage {
+  id: string;
+  channelRole: string;
+  senderId: string;
+  recipientId: string | null;
+  senderNik: string;
+  senderName: string;
+  senderRoleId: string;
+  senderAvatarUrl: string | null;
+  content: string;
+  replyTo: {
+    id: string;
+    senderName: string;
+    senderRoleId: string;
+    content: string;
+    attachmentCount: number;
+  } | null;
+  attachments: ChatAttachmentItem[];
+  createdAt: string;
+}
+
+export interface ChatChannelSummary {
+  channelRole: ChatChannelRole;
+  label: string;
+  description: string;
+  activeMembersCount: number;
+  unreadCount: number;
+  lastMessage: {
+    id: string;
+    senderName: string;
+    senderRoleId: string;
+    content: string;
+    attachmentCount: number;
+    createdAt: string;
+  } | null;
+}
+
+export interface ChatDirectContact {
+  userId: string;
+  nik: string;
+  name: string;
+  roleId: string;
+  department: string | null;
+  jobTitle: string | null;
+  avatarUrl: string | null;
+  threadKey: string;
+  isOnline: boolean;
+  unreadCount: number;
+  lastMessage: {
+    id: string;
+    senderId: string;
+    senderName: string;
+    content: string;
+    attachmentCount: number;
+    createdAt: string;
+  } | null;
+}
+
 
 
 
